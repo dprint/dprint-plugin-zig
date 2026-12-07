@@ -1,14 +1,14 @@
 /**
- * This script checks for a new stable Zig release and then automatically
- * publishes a new version of the plugin if so.
+ * Checks for a new stable Zig release. When there is one, it downloads that Zig,
+ * bumps the version and runs the checks with it, but doesn't commit anything.
+ * It's run locally by the daily maintenance automation, which does any fixing,
+ * the review, the PR and the release itself.
  *
  * The formatter is part of Zig's std, so updating means building the plugin with
  * the new Zig. The version is the `minimum_zig_version` in build.zig.zon, which
  * build.zig requires exactly and CI's setup-zig installs.
  */
 import { $, semver } from "automation";
-import { aiFixZigUpdate } from "./ai_fix.ts";
-import { publishRelease } from "./publish_release.ts";
 
 const rootDirPath = $.path(import.meta.dirname!).parentOrThrow();
 const manifestPath = rootDirPath.join("build.zig.zon");
@@ -53,50 +53,20 @@ async function main() {
   // the plugin's license text includes zig's license, since its std is compiled in
   zigLicensePath.writeTextSync(zigDirPath.join("LICENSE").readTextSync());
 
-  // Verify the update. A clean patch bump publishes exactly as before. A minor
-  // bump always gets an AI review (the std usually changes in ways that need the
-  // plugin updated, and zig fmt may have changed), and a patch bump that fails
-  // the checks gets an AI fix attempt.
+  // fixing a failure, reviewing a minor bump, and the commit, PR and release
+  // are done by the maintenance automation that runs this script.
   $.logStep("Running checks (zig build test + wasm build)...");
   const pathSeparator = Deno.build.os === "windows" ? ";" : ":";
   const env = { PATH: `${zigDirPath}${pathSeparator}${Deno.env.get("PATH")}` };
   const checks = await runChecks(env);
-
-  if (!isPatchBump || !checks.passed) {
-    if (checks.passed) {
-      $.logStep("Minor Zig update — running AI review...");
-    } else {
-      $.logStep(`${isPatchBump ? "Patch" : "Minor"} update failed the checks — running AI fix...`);
-    }
-    await aiFixZigUpdate({
-      isPatchBump,
-      fromVersion: currentVersion,
-      toVersion: latestVersion,
-      zigDirPath: zigDirPath.toString(),
-      zigSourceUrl: releases[latestVersion].src.tarball,
-      checksPassed: checks.passed,
-      // hand the failing output to the AI so it can go straight to fixing
-      // instead of re-running the checks just to rediscover the errors.
-      checkOutput: checks.output,
-      env,
-    });
-
-    // the AI must leave the project in a passing state, otherwise fail the
-    // workflow (nothing gets published and the maintainer is notified).
-    $.logStep("Re-running checks after AI changes...");
-    await assertChecks(env);
+  const summary = `Updated Zig ${currentVersion} -> ${latestVersion} (${isPatchBump ? "patch" : "minor"}).`;
+  $.log(`Zig ${latestVersion} is in ${zigDirPath} (source: ${releases[latestVersion].src.tarball}).`);
+  if (!checks.passed) {
+    $.log(checks.output);
+    $.logError(`${summary} Checks failed.`);
+    Deno.exit(1);
   }
-
-  if (Deno.args.includes("--skip-publish")) {
-    Deno.exit(0);
-  }
-
-  $.logStep("Committing Zig version bump commit...");
-  await $`git add .`;
-  const message = `${isPatchBump ? "fix" : "feat"}: update to Zig ${latestVersion}`;
-  await $`git commit -m ${message}`;
-
-  await publishRelease(isPatchBump ? "patch" : "minor");
+  $.log(`${summary} Checks passed.`);
 }
 
 /** Gets the newest Zig release that isn't a development build. */
@@ -143,10 +113,9 @@ async function installZig(release: ZigRelease, version: string) {
   return zigDirPath;
 }
 
-// the checks that must pass before publishing. The spec tests compare the
-// plugin's output to the new Zig's `zig fmt`. `inheritPiped` +
-// `captureCombined` streams the output to the CI log live while also capturing
-// it so a failure can be handed to the AI.
+// the spec tests compare the plugin's output to the new Zig's `zig fmt`.
+// `inheritPiped` + `captureCombined` streams the output live while also
+// capturing it, so a failure can be printed again with the summary.
 async function runChecks(env: Record<string, string>): Promise<{ passed: boolean; output: string }> {
   const results = [];
   for (const command of checkCommands(env)) {
@@ -165,14 +134,6 @@ function capture(command: ReturnType<typeof $>) {
     .stderr("inheritPiped")
     .captureCombined()
     .noThrow();
-}
-
-// same checks as `runChecks`, but throws on the first failure so the workflow
-// aborts before anything is committed, tagged, or published.
-async function assertChecks(env: Record<string, string>): Promise<void> {
-  for (const command of checkCommands(env)) {
-    await command();
-  }
 }
 
 // a function (not a top-level const) so it is hoisted -- `runChecks` is called

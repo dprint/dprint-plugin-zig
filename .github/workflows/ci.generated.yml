@@ -36,7 +36,6 @@ jobs:
           ./.github/workflows/ci.ts --lint
           ./.github/workflows/publish_npm.ts --lint
           ./.github/workflows/release.ts --lint
-          ./.github/workflows/check_updates.ts --lint
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24.x
