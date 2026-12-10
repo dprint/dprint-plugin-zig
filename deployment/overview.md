@@ -2,7 +2,7 @@ Wrapper plugin that formats Zig code via `zig fmt`. It runs the formatter from Z
 
 Formats .zig and .zon files.
 
-## Install and Setup
+## Install and setup
 
 In your project's directory with a dprint.json file, run:
 
