@@ -71,10 +71,8 @@ const buildJob = job("build", {
       if: isTag,
       run: [
         `test "$(cat VERSION)" = "${getTagVersion.outputs.TAG_VERSION}" || (echo "The VERSION file doesn't match the tag" && exit 1)`,
-        "# update config schema to have version",
-        `sed -i 's/dprint-plugin-${pluginName}\\/0.0.0/dprint-plugin-${pluginName}\\/${getTagVersion.outputs.TAG_VERSION}/' deployment/schema.json`,
-        "# add the overview of the plugin's page on dprint.dev, with this version in its npm specifier",
-        "jq --rawfile overview deployment/overview.md '(.[\"$id\"] | split(\"/\")[-2]) as $version | . + {\"x-overview\": ($overview | gsub(\"npm:@dprint/zig@x\\\\.x\\\\.x\"; \"npm:@dprint/zig@\\($version)\"))}' deployment/schema.json > schema.tmp.json && mv schema.tmp.json deployment/schema.json",
+        "# set the version of the config schema and add the overview of the plugin's page on dprint.dev",
+        `deno run -A --minimum-dependency-age=0 jsr:@dprint/automation@0.16.0/tasks/release-schema deployment/schema.json ${getTagVersion.outputs.TAG_VERSION} --npm @dprint/zig`,
         "# create release notes",
         `deno run -A ./scripts/generateReleaseNotes.ts ${getTagVersion.outputs.TAG_VERSION} > \${{ github.workspace }}-CHANGELOG.txt`,
       ],
