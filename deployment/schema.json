@@ -4,6 +4,21 @@
   "title": "dprint-plugin-zig",
   "description": "zig fmt has no formatting options, so neither does this plugin.",
   "type": "object",
+  "x-plugin": {
+    "displayName": "zig",
+    "description": "zig fmt (Zig) wrapper plugin.",
+    "keywords": [
+      "zig",
+      "zon",
+      "zig-fmt"
+    ],
+    "configKey": "zig",
+    "fileExtensions": [
+      "zig",
+      "zon"
+    ],
+    "configExcludes": []
+  },
   "x-playground": {
     "input": [
       "const std=@import(\"std\");",
