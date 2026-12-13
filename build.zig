@@ -33,8 +33,8 @@ pub fn build(b: *std.Build) void {
     plugin.entry = .disabled;
     plugin.rdynamic = true;
     // the parser and renderer are recursive, and with the default stack of 1 MiB
-    // they run out of it at around 380 levels of nesting (ex. parentheses). With
-    // 8 MiB, it's around 2,700 levels (2,500 for nested blocks). It runs out
+    // they run out of it at around 340 levels of nesting (ex. parentheses). With
+    // 8 MiB, it's around 2,750 levels (2,500 for nested blocks). It runs out
     // before the dprint cli's own wasm stack does, so going deeper still traps,
     // which the cli reports as a critical error that stops the run, rather than
     // as an error for that file.
