@@ -33,11 +33,13 @@ pub fn build(b: *std.Build) void {
     plugin.entry = .disabled;
     plugin.rdynamic = true;
     // the parser and renderer are recursive, and with the default stack of 1 MiB
-    // they run out of it at around 340 levels of nesting (ex. parentheses). With
-    // 8 MiB, it's around 2,750 levels (2,500 for nested blocks). It runs out
-    // before the dprint cli's own wasm stack does, so going deeper still traps,
-    // which the cli reports as a critical error that stops the run, rather than
-    // as an error for that file.
+    // they run out of it after a few hundred levels of nesting (ex. parentheses).
+    // With 8 MiB, it's about 2,000 to 2,750 levels with Zig 0.17.1, depending on
+    // what's nested. In the dprint cli since 0.65, which also limits wasm's own
+    // stack to 8 MiB, this stack still runs out first, so going deeper traps,
+    // which the cli reports as a critical error that stops the run rather than
+    // as an error for that file. In V8 (the npm package), V8's own stack runs
+    // out first, at about 1,000 levels.
     plugin.stack_size = 8 * 1024 * 1024;
     b.getInstallStep().dependOn(&b.addInstallArtifact(plugin, .{
         .dest_dir = .{ .override = .prefix },
