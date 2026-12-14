@@ -104,10 +104,12 @@ fn renderParseErrors(gpa: Allocator, tree: Ast) Allocator.Error![]u8 {
     };
     // the last line ends with a newline, which dprint doesn't need
     const text = std.mem.trimEnd(u8, output.written(), "\n");
-    // the source lines are the file's bytes, which might not be UTF-8 (ex. a
-    // Latin-1 comment), but dprint reads the error text as UTF-8 and stops
-    // formatting every file when it isn't
-    return std.fmt.allocPrint(gpa, "{f}", .{std.unicode.fmtUtf8(text)});
+    // the source lines, and some messages (ex. `'struct @"caf\xe9"' is
+    // invalid`), are the file's bytes, which might not be UTF-8 (ex. a Latin-1
+    // comment), but dprint reads the error text as UTF-8 and stops formatting
+    // every file when it isn't
+    if (std.unicode.utf8ValidateSlice(text)) return gpa.dupe(u8, text);
+    return gpa.print("{f}", .{std.unicode.fmtUtf8(text)});
 }
 
 fn writeParseErrors(gpa: Allocator, w: *Writer, tree: Ast) (Writer.Error || Allocator.Error)!void {
@@ -274,6 +276,13 @@ test "parse error with a note" {
 
 test "parse error on a line that isn't utf-8" {
     try expectFormat("file.zig", "const x = 1 // caf\xe9\nconst y = 2;\n", .{ .failed = @constCast("1:12: error: expected ';' after declaration\nconst x = 1 // caf\u{fffd}\n           ^") });
+}
+
+test "parse error with a message that isn't utf-8" {
+    try expectFormat("file.zig", "struct @\"caf\xe9\" {};\n", .{
+        .failed = @constCast("1:8: error: 'struct @\"caf\u{fffd}\"' is invalid\nstruct @\"caf\u{fffd}\" {};\n       ^~~~~~~\n" ++
+            "1:8: note: to declare a container do 'const @\"caf\u{fffd}\" = struct'"),
+    });
 }
 
 test "parse error at an invalid byte" {

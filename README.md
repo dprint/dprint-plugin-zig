@@ -31,7 +31,7 @@ There's nothing to configure, since `zig fmt` has no formatting options. The `"z
 
 The global configuration doesn't apply either. Like `zig fmt`, the plugin always indents with four spaces, has no line width, and outputs LF newlines, so a file with CRLF newlines is formatted to LF regardless of `newLineKind`. Range formatting isn't supported, so a request to format part of a file leaves it as it is.
 
-Like `zig fmt`, a `.zon` file is formatted as ZON, a UTF-16 little endian file is formatted to UTF-8, and a file that doesn't parse is an error with the same message `zig fmt` gives (without the file path, since dprint already says which file it is). The plugin doesn't run `zig fmt --ast-check`'s extra checks.
+Like `zig fmt`, a `.zon` file is formatted as ZON, a UTF-16 little endian file is formatted to UTF-8, and a file that doesn't parse is an error with the same message `zig fmt` gives, except that it doesn't start with the file path, since dprint already says which file it is, and bytes that aren't UTF-8 (ex. in a Latin-1 comment) are replaced with U+FFFD, since dprint needs the error to be UTF-8. The plugin doesn't run `zig fmt --ast-check`'s extra checks.
 
 ## JS Formatting API
 
