@@ -28,6 +28,15 @@ assert.strictEqual(
   ".{\n    .name = .example,\n    .version = \"0.0.0\",\n}\n",
 );
 
+// deeply nested code doesn't overflow the stack. 500 levels is more than Zig's
+// default stack of 1 MiB handles (about 340), and less than V8's own stack does
+// (about 1,000)
+const nested = `${"(".repeat(500)}1${")".repeat(500)}`;
+assert.strictEqual(
+  formatter.formatText({ filePath: "file.zig", fileText: `const x = ${nested};\n` }),
+  `const x = ${nested};\n`,
+);
+
 // zig fmt has no options, so they're all unknown
 formatter.setConfig({ indentWidth: 2 }, { indentWidth: 2 });
 assert.deepStrictEqual(formatter.getConfigDiagnostics(), [{
